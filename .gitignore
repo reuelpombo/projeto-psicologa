@@ -1,0 +1,59 @@
+# Dependencias Node.js
+node_modules/
+
+# Credenciais
+.env
+.env.*
+!.env.example
+
+# Banco de dados e backups
+*.sql
+*.sql.gz
+*.dump
+*.bak
+*.backup
+*.sqlite
+*.sqlite3
+*.db
+*.csv
+*.xlsx
+
+backups/
+backup/
+exports/
+
+# Chaves privadas e certificados
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Imagens e documentos privados
+img/
+private/
+uploads/
+*.pdf
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+
+# Configuracoes locais
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Arquivos temporarios
+tmp/
+temp/
+*.tmp
+*.swp
+
+# Build e testes
+dist/
+build/
+coverage/
+# Permitir somente o script publico da estrutura MySQL
+!/database/schema.sql

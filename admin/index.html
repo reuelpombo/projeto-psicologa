@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="robots" content="noindex, nofollow">
+
+    <title>Login | Helena Psicologia - Demo</title>
+
+    <link rel="stylesheet" href="./admin.css">
+
+    <script src="./login.js" defer></script>
+</head>
+
+<body class="login-body">
+
+    <main class="login-container">
+
+        <div class="login-card">
+
+            <div class="login-icon">
+
+                <svg width="32" height="32"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     aria-hidden="true">
+
+                    <rect x="4" y="10"
+                          width="16" height="11" rx="3"/>
+
+                    <path d="M8 10V6a4 4 0 0 1 8 0v4"/>
+
+                    <circle cx="12" cy="15" r="1"/>
+
+                    <path d="M12 16v2"/>
+
+                </svg>
+
+            </div>
+
+            <span class="section-tag">
+                PORTAL DEMONSTRATIVO
+            </span>
+
+            <h1>Helena Psicologia</h1>
+
+            <p class="login-subtitle">
+                Sistema demonstrativo de gestão e cuidado.
+            </p>
+
+            <form id="loginForm" method="post">
+
+                <div class="form-group">
+
+                    <label for="email">
+                        E-mail de acesso
+                    </label>
+
+                    <input
+                        type="email"
+                        id="email"
+                        name="email"
+                        placeholder="helena@example.com"
+                        autocomplete="username"
+                        maxlength="150"
+                        required
+                    >
+
+                </div>
+
+                <div class="form-group">
+
+                    <label for="senha">
+                        Senha
+                    </label>
+
+                    <div class="password-group">
+
+                        <input
+                            type="password"
+                            id="senha"
+                            name="senha"
+                            placeholder="Digite sua senha"
+                            autocomplete="current-password"
+                            required
+                        >
+
+                        <button
+                            type="button"
+                            id="mostrarSenha"
+                            class="toggle-password"
+                            aria-pressed="false"
+                        >
+                            Mostrar
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <p id="mensagemLogin"
+                   class="mensagem"
+                   role="status"
+                   hidden>
+                </p>
+
+                <button
+                    type="submit"
+                    id="btnLogin"
+                    class="btn-primary btn-full"
+                >
+                    Entrar no painel
+                </button>
+
+            </form>
+
+            <div class="login-footer">
+
+                <p>
+                    Ambiente demonstrativo de acesso restrito.
+                </p>
+
+                <p>
+                    Projeto educacional com dados fictícios.
+                    Não utilize informações pessoais reais.
+                </p>
+
+                <a href="http://127.0.0.1:5501/index.html">
+                    Voltar para o site
+                </a>
+
+            </div>
+
+        </div>
+
+    </main>
+
+</body>
+
+</html>

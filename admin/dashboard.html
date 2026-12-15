@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="robots" content="noindex, nofollow">
+
+    <title>Painel Administrativo | Helena Psicologia - Demo</title>
+
+    <link rel="stylesheet" href="./admin.css">
+
+    <script src="./dashboard.js" defer></script>
+
+</head>
+
+<body class="dashboard-body">
+
+    <div id="carregamento" class="loading-screen">
+
+        <div class="spinner"></div>
+
+        <p id="textoCarregamento">
+            Verificando sessão...
+        </p>
+
+        <a href="/admin/" id="voltarLogin" hidden>
+            Voltar para o login
+        </a>
+
+    </div>
+
+    <div class="dashboard-layout" id="dashboard" hidden>
+
+        <!-- MENU LATERAL -->
+
+        <aside class="sidebar">
+
+            <div class="sidebar-brand">
+
+                <span class="brand-dot"></span>
+
+                <div>
+
+                    <h2>Helena Psicologia</h2>
+
+                    <p>Gestão demonstrativa</p>
+
+                </div>
+
+            </div>
+
+            <span class="menu-label">
+                MENU PRINCIPAL
+            </span>
+
+            <nav class="sidebar-menu">
+
+                <a href="#visao-geral"
+                   data-secao="todas"
+                   class="menu-link active">
+
+                    <span class="menu-icon">▦</span>
+
+                    Visão geral
+
+                </a>
+
+                <a href="#solicitacoes"
+                   data-secao="solicitacoes"
+                   class="menu-link">
+
+                    <span class="menu-icon">☷</span>
+
+                    Solicitações
+
+                </a>
+
+                <a href="#pacientes"
+                   data-secao="pacientes"
+                   class="menu-link">
+
+                    <span class="menu-icon">♙</span>
+
+                    Pacientes
+
+                </a>
+
+                <button class="menu-link" disabled>
+
+                    <span class="menu-icon">▣</span>
+
+                    Agenda de consultas
+
+                    <small>Próx.</small>
+
+                </button>
+
+                <button class="menu-link" disabled>
+
+                    <span class="menu-icon">▤</span>
+
+                    Prontuários
+
+                </button>
+
+                <button class="menu-link" disabled>
+
+                    <span class="menu-icon">⚙</span>
+
+                    Configurações
+
+                </button>
+
+            </nav>
+
+            <div class="sidebar-footer">
+
+                <p>Ambiente demonstrativo</p>
+
+                <button id="btnSair"
+                        class="btn-logout">
+
+                    Sair da conta
+
+                </button>
+
+            </div>
+
+        </aside>
+
+        <!-- CONTEÚDO PRINCIPAL -->
+
+        <main class="main-content">
+
+            <header class="dashboard-header"
+                    id="visao-geral">
+
+                <div>
+
+                    <span class="section-tag">
+                        PAINEL DEMONSTRATIVO
+                    </span>
+
+                    <h1>Visão geral</h1>
+
+                    <p id="boasVindas">
+                        Bem-vinda ao seu painel.
+                    </p>
+
+                    <p>
+                        Projeto educacional.
+                        Utilize somente dados fictícios.
+                    </p>
+
+                </div>
+
+                <div class="profile">
+
+                    <div class="profile-avatar"
+                         id="perfilInicial">
+                        H
+                    </div>
+
+                    <div>
+
+                        <strong id="perfilNome">
+                            Helena Martins
+                        </strong>
+
+                        <span id="perfilCrp">
+                            Perfil fictício
+                        </span>
+
+                    </div>
+
+                </div>
+
+            </header>
+
+            <!-- INDICADORES -->
+
+            <section class="stats-grid">
+
+                <article class="stat-card purple">
+
+                    <span class="stat-label">
+                        Total de solicitações
+                    </span>
+
+                    <strong id="totalSolicitacoes">—</strong>
+
+                    <p>Recebidas pelo site</p>
+
+                </article>
+
+                <article class="stat-card amber">
+
+                    <span class="stat-label">
+                        Solicitações pendentes
+                    </span>
+
+                    <strong id="totalPendentes">—</strong>
+
+                    <p>Aguardando contato simulado</p>
+
+                </article>
+
+                <article class="stat-card blue">
+
+                    <span class="stat-label">
+                        Pacientes cadastrados
+                    </span>
+
+                    <strong id="totalPacientes">—</strong>
+
+                    <p>Registros demonstrativos</p>
+
+                </article>
+
+                <article class="stat-card green">
+
+                    <span class="stat-label">
+                        Consultas futuras
+                    </span>
+
+                    <strong id="totalConsultas">—</strong>
+
+                    <p>Atendimentos simulados</p>
+
+                </article>
+
+            </section>
+
+            <!-- SOLICITAÇÕES -->
+
+            <section class="content-card"
+                     id="solicitacoes">
+
+                <div class="content-header">
+
+                    <div>
+
+                        <h2>
+                            Solicitações de agendamento
+                        </h2>
+
+                        <p>
+                            Gerencie os pedidos fictícios
+                            recebidos pela landing page.
+                        </p>
+
+                    </div>
+
+                    <button id="btnAtualizar"
+                            class="btn-primary">
+
+                        Atualizar
+
+                    </button>
+
+                </div>
+
+                <!-- FILTROS -->
+
+                <div class="filters">
+
+                    <div class="filter-search">
+
+                        <label for="busca">
+                            Buscar solicitação
+                        </label>
+
+                        <input
+                            type="search"
+                            id="busca"
+                            placeholder="Nome ou telefone fictício..."
+                        >
+
+                    </div>
+
+                    <div class="filter-status">
+
+                        <label for="filtroStatus">
+                            Status
+                        </label>
+
+                        <select id="filtroStatus">
+
+                            <option value="">
+                                Todos os status
+                            </option>
+
+                            <option value="pendente">
+                                Pendente
+                            </option>
+
+                            <option value="contatada">
+                                Contatada
+                            </option>
+
+                            <option value="agendada">
+                                Agendada
+                            </option>
+
+                            <option value="recusada">
+                                Recusada
+                            </option>
+
+                            <option value="cancelada">
+                                Cancelada
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                    <div class="filter-modalidade">
+
+                        <label for="filtroModalidade">
+                            Modalidade
+                        </label>
+
+                        <select id="filtroModalidade">
+
+                            <option value="">
+                                Todas
+                            </option>
+
+                            <option value="online">
+                                Online
+                            </option>
+
+                            <option value="presencial">
+                                Presencial
+                            </option>
+
+                        </select>
+
+                    </div>
+
+                </div>
+
+                <p id="mensagemDashboard"
+                   class="mensagem"
+                   role="status"
+                   hidden>
+                </p>
+
+                <!-- TABELA -->
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+
+                                <th>ID</th>
+
+                                <th>Nome</th>
+
+                                <th>Telefone fictício</th>
+
+                                <th>Modalidade</th>
+
+                                <th>Turno</th>
+
+                                <th>Recebida em</th>
+
+                                <th>Status</th>
+
+                                <th>Ações</th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="tabelaSolicitacoes">
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div class="table-footer">
+
+                    <p id="totalRegistros">
+                        Carregando registros...
+                    </p>
+
+                </div>
+
+            </section>
+
+            <!-- PACIENTES -->
+
+            <section class="content-card section-gap"
+                     id="pacientes">
+
+                <div class="content-header">
+
+                    <div>
+
+                        <h2>
+                            Pacientes demonstrativos
+                        </h2>
+
+                        <p>
+                            Cadastre e consulte registros fictícios
+                            para testes de prontuário e agenda.
+                        </p>
+
+                    </div>
+
+                </div>
+
+                <p id="mensagemPacientes"
+                   class="mensagem"
+                   role="status"
+                   hidden>
+                </p>
+
+                <form id="formPaciente" class="demo-form">
+
+                    <div class="form-grid">
+
+                        <div>
+                            <label for="pacNome">Nome completo fictício *</label>
+                            <input
+                                type="text"
+                                id="pacNome"
+                                placeholder="Ex.: Paciente Teste 21"
+                                maxlength="150"
+                                required
+                            >
+                        </div>
+
+                        <div>
+                            <label for="pacNascimento">Data de nascimento *</label>
+                            <input
+                                type="date"
+                                id="pacNascimento"
+                                required
+                            >
+                        </div>
+
+                        <div>
+                            <label for="pacTelefone">Telefone fictício *</label>
+                            <input
+                                type="text"
+                                id="pacTelefone"
+                                placeholder="Ex.: 00000000000"
+                                maxlength="15"
+                                required
+                            >
+                        </div>
+
+                        <div>
+                            <label for="pacInicio">Data de início *</label>
+                            <input
+                                type="date"
+                                id="pacInicio"
+                                required
+                            >
+                        </div>
+
+                        <div>
+                            <label for="pacEmail">E-mail fictício (opcional)</label>
+                            <input
+                                type="email"
+                                id="pacEmail"
+                                placeholder="paciente.teste@exemplo.com"
+                                maxlength="150"
+                            >
+                        </div>
+
+                        <div>
+                            <label for="pacCpf">CPF fictício (11 dígitos, opcional)</label>
+                            <input
+                                type="text"
+                                id="pacCpf"
+                                placeholder="00000000000"
+                                maxlength="11"
+                            >
+                        </div>
+
+                    </div>
+
+                    <div class="form-row-full">
+                        <label for="pacRelato">Relato inicial demonstrativo (opcional)</label>
+                        <textarea
+                            id="pacRelato"
+                            rows="2"
+                            placeholder="Anotação fictícia para fins educacionais..."
+                        ></textarea>
+                    </div>
+
+                    <div class="form-actions">
+                        <button type="submit" id="btnSalvarPaciente" class="btn-primary">
+                            Cadastrar paciente fictício
+                        </button>
+                    </div>
+
+                </form>
+
+                <div class="filters single-filter">
+                    <div>
+                        <label for="buscaPaciente">Buscar paciente</label>
+                        <input
+                            type="search"
+                            id="buscaPaciente"
+                            placeholder="Filtrar por nome ou telefone fictício..."
+                        >
+                    </div>
+                </div>
+
+                <div class="table-wrapper">
+
+                    <table>
+
+                        <thead>
+
+                            <tr>
+
+                                <th>ID</th>
+
+                                <th>Nome fictício</th>
+
+                                <th>Nascimento</th>
+
+                                <th>Telefone</th>
+
+                                <th>Início</th>
+
+                                <th>Relato inicial</th>
+
+                                <th>Ações</th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody id="tabelaPacientes">
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+                <div class="table-footer">
+
+                    <p id="totalRegistrosPacientes">
+                        Carregando pacientes...
+                    </p>
+
+                </div>
+
+            </section>
+
+            <footer class="dashboard-footer">
+
+                <p>
+                    Helena Psicologia —
+                    Sistema administrativo demonstrativo.
+                </p>
+
+                <p>
+                    Projeto Full Stack desenvolvido
+                    para fins educacionais e de portfólio.
+                </p>
+
+                <p>
+                    Não oferece atendimento psicológico real.
+                </p>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+</body>
+
+</html>
