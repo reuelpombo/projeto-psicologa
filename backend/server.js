@@ -785,6 +785,77 @@ app.get(
 // 15B. MÓDULO DE PACIENTES (CRUD DEMONSTRATIVO)
 // ======================================================
 
+function validarDadosPaciente(corpo) {
+    const {
+        nome_completo,
+        data_nascimento,
+        telefone,
+        email,
+        cpf,
+        relato_inicial,
+        data_inicio
+    } = corpo || {};
+
+    if (
+        typeof nome_completo !== "string" ||
+        nome_completo.trim().length < 3 ||
+        nome_completo.trim().length > 150
+    ) {
+        return {
+            erro: "Informe o nome fictício do paciente (mínimo 3 caracteres)."
+        };
+    }
+
+    if (!data_nascimento || !/^\d{4}-\d{2}-\d{2}$/.test(data_nascimento)) {
+        return {
+            erro: "Informe uma data de nascimento válida."
+        };
+    }
+
+    const telefoneLimpo = String(telefone || "").replace(/\D/g, "");
+    if (!/^\d{10,13}$/.test(telefoneLimpo)) {
+        return {
+            erro: "Informe um telefone fictício válido (10 a 13 dígitos)."
+        };
+    }
+
+    const inicioValido =
+        data_inicio && /^\d{4}-\d{2}-\d{2}$/.test(data_inicio)
+            ? data_inicio
+            : new Date().toISOString().slice(0, 10);
+
+    const emailLimpo =
+        typeof email === "string" && email.trim()
+            ? email.trim().toLowerCase().slice(0, 150)
+            : null;
+
+    const cpfDigitos = typeof cpf === "string" ? cpf.replace(/\D/g, "") : "";
+    if (cpfDigitos && cpfDigitos.length !== 11) {
+        return {
+            erro: "Informe um CPF fictício com 11 dígitos ou deixe em branco."
+        };
+    }
+
+    const cpfLimpo = cpfDigitos.length === 11 ? cpfDigitos : null;
+
+    const relatoLimpo =
+        typeof relato_inicial === "string" && relato_inicial.trim()
+            ? relato_inicial.trim()
+            : null;
+
+    return {
+        dados: {
+            nome_completo: nome_completo.trim(),
+            data_nascimento,
+            telefone: telefoneLimpo,
+            email: emailLimpo,
+            cpf: cpfLimpo,
+            relato_inicial: relatoLimpo,
+            data_inicio: inicioValido
+        }
+    };
+}
+
 app.get(
     "/api/dashboard/pacientes",
     autenticar,
@@ -827,61 +898,15 @@ app.post(
     autenticar,
     async (req, res) => {
         try {
-            const {
-                nome_completo,
-                data_nascimento,
-                telefone,
-                email,
-                cpf,
-                relato_inicial,
-                data_inicio
-            } = req.body || {};
-
-            if (
-                typeof nome_completo !== "string" ||
-                nome_completo.trim().length < 3 ||
-                nome_completo.trim().length > 150
-            ) {
+            const validacao = validarDadosPaciente(req.body);
+            if (validacao.erro) {
                 return res.status(400).json({
                     sucesso: false,
-                    mensagem: "Informe o nome fictício do paciente (mínimo 3 caracteres)."
+                    mensagem: validacao.erro
                 });
             }
 
-            if (!data_nascimento || !/^\d{4}-\d{2}-\d{2}$/.test(data_nascimento)) {
-                return res.status(400).json({
-                    sucesso: false,
-                    mensagem: "Informe uma data de nascimento válida."
-                });
-            }
-
-            const telefoneLimpo = String(telefone || "").replace(/\D/g, "");
-            if (!/^\d{10,13}$/.test(telefoneLimpo)) {
-                return res.status(400).json({
-                    sucesso: false,
-                    mensagem: "Informe um telefone fictício válido (10 a 13 dígitos)."
-                });
-            }
-
-            const inicioValido =
-                data_inicio && /^\d{4}-\d{2}-\d{2}$/.test(data_inicio)
-                    ? data_inicio
-                    : new Date().toISOString().slice(0, 10);
-
-            const emailLimpo =
-                typeof email === "string" && email.trim()
-                    ? email.trim().toLowerCase().slice(0, 150)
-                    : null;
-
-            const cpfLimpo =
-                typeof cpf === "string" && cpf.replace(/\D/g, "").length === 11
-                    ? cpf.replace(/\D/g, "")
-                    : null;
-
-            const relatoLimpo =
-                typeof relato_inicial === "string" && relato_inicial.trim()
-                    ? relato_inicial.trim()
-                    : null;
+            const p = validacao.dados;
 
             const [resultado] = await pool.execute(
                 `
@@ -900,13 +925,13 @@ app.post(
                 `,
                 [
                     req.psicologo.id_psicologo,
-                    nome_completo.trim(),
-                    data_nascimento,
-                    telefoneLimpo,
-                    emailLimpo,
-                    cpfLimpo,
-                    relatoLimpo,
-                    inicioValido
+                    p.nome_completo,
+                    p.data_nascimento,
+                    p.telefone,
+                    p.email,
+                    p.cpf,
+                    p.relato_inicial,
+                    p.data_inicio
                 ]
             );
 
@@ -927,6 +952,85 @@ app.post(
             return res.status(500).json({
                 sucesso: false,
                 mensagem: "Erro ao cadastrar paciente."
+            });
+        }
+    }
+);
+
+app.patch(
+    "/api/dashboard/pacientes/:id",
+    autenticar,
+    async (req, res) => {
+        try {
+            const id = Number(req.params.id);
+
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({
+                    sucesso: false,
+                    mensagem: "ID de paciente inválido."
+                });
+            }
+
+            const validacao = validarDadosPaciente(req.body);
+            if (validacao.erro) {
+                return res.status(400).json({
+                    sucesso: false,
+                    mensagem: validacao.erro
+                });
+            }
+
+            const p = validacao.dados;
+
+            const [resultado] = await pool.execute(
+                `
+                UPDATE paciente
+                SET
+                    nome_completo = ?,
+                    data_nascimento = ?,
+                    telefone = ?,
+                    email = ?,
+                    cpf = ?,
+                    relato_inicial = ?,
+                    data_inicio = ?
+                WHERE id_paciente = ?
+                AND id_psicologo = ?
+                `,
+                [
+                    p.nome_completo,
+                    p.data_nascimento,
+                    p.telefone,
+                    p.email,
+                    p.cpf,
+                    p.relato_inicial,
+                    p.data_inicio,
+                    id,
+                    req.psicologo.id_psicologo
+                ]
+            );
+
+            if (resultado.affectedRows === 0) {
+                return res.status(404).json({
+                    sucesso: false,
+                    mensagem: "Paciente não encontrado."
+                });
+            }
+
+            return res.json({
+                sucesso: true,
+                mensagem: "Paciente demonstrativo atualizado com sucesso!"
+            });
+        } catch (erro) {
+            if (erro.code === "ER_DUP_ENTRY") {
+                return res.status(409).json({
+                    sucesso: false,
+                    mensagem: "Já existe outro paciente com este CPF fictício."
+                });
+            }
+
+            console.error("Erro ao atualizar paciente:", erro.code || erro.name);
+            return res.status(500).json({
+                sucesso: false,
+                mensagem: "Erro ao atualizar paciente."
             });
         }
     }
@@ -983,7 +1087,248 @@ app.delete(
 );
 
 // ======================================================
+// 15.1 AGENDA DE CONSULTAS (acesso autenticado)
+// ======================================================
+
+const estadosConsulta = ["agendada", "compareceu", "faltou", "cancelada"];
+const rotaConsulta = "/api/dashboard/consultas";
+
+app.get(rotaConsulta, autenticar, async (req, res) => {
+    try {
+        const [consultas] = await pool.execute(`
+            SELECT c.id_consulta, c.id_paciente, p.nome_completo,
+                   DATE_FORMAT(c.data_consulta, '%Y-%m-%dT%H:%i') AS data_consulta,
+                   c.status, c.observacoes
+            FROM consulta c JOIN paciente p ON p.id_paciente = c.id_paciente
+                AND p.id_psicologo = c.id_psicologo
+            WHERE c.id_psicologo = ? ORDER BY c.data_consulta`, [req.psicologo.id_psicologo]);
+        res.json({ sucesso: true, consultas });
+    } catch (erro) { erroConsulta(res, erro); }
+});
+
+function erroConsulta(res, erro) {
+    console.error("Erro na agenda:", erro.code || erro.name);
+    if (erro.code === "ER_DUP_ENTRY") return res.status(409).json({ sucesso: false, mensagem: "Horário já registrado, inclusive se cancelado." });
+    return res.status(500).json({ sucesso: false, mensagem: "Erro ao processar consulta." });
+}
+
+// Valida os campos e vincula a consulta apenas a pacientes do profissional autenticado.
+async function salvarConsulta(req, res) {
+    try {
+        const { id_paciente, data_consulta, status = "agendada", observacoes = "" } = req.body || {};
+        const id = Number(id_paciente);
+        const profissional = req.psicologo.id_psicologo;
+        const edicao = req.method === "PATCH";
+        const consultaId = Number(req.params.id);
+        const dataValida = typeof data_consulta === "string" && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(data_consulta) &&
+            !Number.isNaN(Date.parse(data_consulta + ":00Z")) && new Date(data_consulta + ":00Z").toISOString().slice(0,16) === data_consulta && Number(data_consulta.slice(0,4)) >= 1000;
+        if (!Number.isSafeInteger(id) || id <= 0 || !dataValida || !estadosConsulta.includes(status) || typeof observacoes !== "string" || observacoes.length > 2000 || (edicao && (!Number.isSafeInteger(consultaId) || consultaId <= 0)) || (!edicao && status !== "agendada")) {
+            return res.status(400).json({ sucesso: false, mensagem: "Dados da consulta inválidos." });
+        }
+        const data = data_consulta.replace("T", " ") + ":00";
+        const [paciente] = await pool.execute("SELECT id_paciente FROM paciente WHERE id_paciente = ? AND id_psicologo = ?", [id, profissional]);
+        if (!paciente.length) return res.status(404).json({ sucesso: false, mensagem: "Paciente não encontrado." });
+        if (edicao) {
+            const [existente] = await pool.execute("SELECT id_consulta FROM consulta WHERE id_consulta = ? AND id_psicologo = ?", [consultaId, profissional]);
+            if (!existente.length) return res.status(404).json({ sucesso: false, mensagem: "Consulta não encontrada." });
+            await pool.execute("UPDATE consulta SET id_paciente = ?, data_consulta = ?, status = ?, observacoes = ? WHERE id_consulta = ? AND id_psicologo = ?", [id, data, status, observacoes.trim() || null, consultaId, profissional]);
+        } else {
+            await pool.execute("INSERT INTO consulta (id_paciente, id_psicologo, data_consulta, status, observacoes) VALUES (?, ?, ?, ?, ?)", [id, profissional, data, status, observacoes.trim() || null]);
+        }
+        res.status(edicao ? 200 : 201).json({ sucesso: true, mensagem: "Consulta salva com sucesso." });
+    } catch (erro) { erroConsulta(res, erro); }
+}
+app.post(rotaConsulta, autenticar, salvarConsulta);
+app.patch(rotaConsulta + "/:id", autenticar, salvarConsulta);
+
+// ======================================================
+
 // 16. DISTRIBUIÇÃO DOS ARQUIVOS ESTÁTICOS
+
+// ======================================================
+// MÓDULO 3 — PRONTUÁRIOS E EVOLUÇÕES
+// ======================================================
+
+const rotaEvolucao = "/api/dashboard/evolucoes";
+
+// CONSULTAR HISTÓRICO DO PACIENTE
+
+app.get(rotaEvolucao, autenticar, async (req, res) => {
+
+    try {
+
+        const [evolucoes] = await pool.execute(
+            `
+            SELECT
+                e.id_evolucao,
+                e.id_paciente,
+                e.id_consulta,
+                DATE_FORMAT(
+                    e.data_evolucao,
+                    '%Y-%m-%d'
+                ) AS data_evolucao,
+                e.conteudo
+            FROM evolucao e
+            JOIN paciente p
+                ON p.id_paciente = e.id_paciente
+                AND p.id_psicologo = e.id_psicologo
+            WHERE e.id_psicologo = ?
+                AND e.id_paciente = ?
+            ORDER BY
+                e.data_evolucao DESC,
+                e.id_evolucao DESC
+            `,
+            [
+                req.psicologo.id_psicologo,
+                Number(req.query.id_paciente) || 0
+            ]
+        );
+
+        return res.json({
+            sucesso: true,
+            evolucoes
+        });
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao consultar evoluções:",
+            erro.code || erro.name
+        );
+
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: "Erro ao consultar evoluções."
+        });
+
+    }
+
+});
+
+// CADASTRAR EVOLUÇÃO
+
+app.post(rotaEvolucao, autenticar, async (req, res) => {
+
+    try {
+
+        const {
+            id_paciente,
+            id_consulta,
+            data_evolucao,
+            conteudo
+        } = req.body || {};
+
+        const profissional =
+            req.psicologo.id_psicologo;
+
+        // Validar os dados recebidos
+
+        if (
+            !Number.isSafeInteger(id_paciente) ||
+            id_paciente <= 0 ||
+            (
+                id_consulta != null &&
+                (
+                    !Number.isSafeInteger(id_consulta) ||
+                    id_consulta <= 0
+                )
+            ) ||
+            typeof data_evolucao !== "string" ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(data_evolucao) ||
+            !Number.isFinite(Date.parse(data_evolucao)) ||
+            new Date(data_evolucao)
+                .toISOString()
+                .slice(0, 10) !== data_evolucao ||
+            typeof conteudo !== "string" ||
+            !conteudo.trim() ||
+            conteudo.length > 2000
+        ) {
+
+            return res.status(400).json({
+                sucesso: false,
+                mensagem: "Dados inválidos."
+            });
+
+        }
+
+        // Registrar somente pacientes e consultas
+        // vinculados ao profissional autenticado
+
+        const [resultado] = await pool.execute(
+            `
+            INSERT INTO evolucao (
+                id_paciente,
+                id_psicologo,
+                id_consulta,
+                data_evolucao,
+                conteudo
+            )
+
+            SELECT
+                p.id_paciente,
+                p.id_psicologo,
+                ?,
+                ?,
+                ?
+
+            FROM paciente p
+
+            WHERE p.id_paciente = ?
+                AND p.id_psicologo = ?
+
+                AND (
+                    ? IS NULL
+
+                    OR EXISTS (
+                        SELECT 1
+                        FROM consulta c
+                        WHERE c.id_consulta = ?
+                            AND c.id_paciente = p.id_paciente
+                            AND c.id_psicologo = p.id_psicologo
+                    )
+                )
+            `,
+            [
+                id_consulta ?? null,
+                data_evolucao,
+                conteudo.trim(),
+                id_paciente,
+                profissional,
+                id_consulta ?? null,
+                id_consulta ?? null
+            ]
+        );
+
+        if (!resultado.affectedRows) {
+
+            return res.status(404).json({
+                sucesso: false,
+                mensagem: "Paciente ou consulta não encontrados."
+            });
+
+        }
+
+        return res.status(201).json({
+            sucesso: true,
+            mensagem: "Evolução registrada com sucesso."
+        });
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao registrar evolução:",
+            erro.code || erro.name
+        );
+
+        return res.status(500).json({
+            sucesso: false,
+            mensagem: "Erro ao registrar evolução."
+        });
+
+    }
+
+});
+
 // ======================================================
 
 app.use(

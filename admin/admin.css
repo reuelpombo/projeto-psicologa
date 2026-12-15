@@ -1145,6 +1145,34 @@ button.btn-whatsapp {
 
 }
 
+.edit-box {
+
+    background: #F9F4FC;
+
+    border: 2px solid var(--plum);
+
+}
+
+.edit-header {
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: space-between;
+
+    gap: 12px;
+
+    margin-bottom: 16px;
+
+}
+
+.edit-header h3 {
+
+    font-size: 18px;
+
+}
+
 .form-grid {
 
     display: grid;
@@ -1364,3 +1392,8 @@ button.btn-whatsapp {
     }
 
 }
+/* Módulo 2: Agenda */
+#agenda { scroll-margin-top: 20px; }
+#agenda .demo-form { margin-bottom: 24px; }
+#agenda .form-actions { gap: 10px; flex-wrap: wrap; }
+@media (max-width: 700px) { #agenda .agenda-filtros { grid-template-columns: 1fr; } }

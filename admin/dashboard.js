@@ -2,29 +2,17 @@
 // 1. ELEMENTOS DO DASHBOARD
 // ======================================================
 
-const dashboard = document.getElementById("dashboard");
-const carregamento = document.getElementById("carregamento");
-const textoCarregamento = document.getElementById("textoCarregamento");
-const tabela = document.getElementById("tabelaSolicitacoes");
-const mensagem = document.getElementById("mensagemDashboard");
+const el = id => document.getElementById(id);
 
-const campoBusca = document.getElementById("busca");
-const filtroStatus = document.getElementById("filtroStatus");
-const filtroModalidade = document.getElementById("filtroModalidade");
-
-const btnAtualizar = document.getElementById("btnAtualizar");
-const btnSair = document.getElementById("btnSair");
-
-// Elementos de Pacientes
-const formPaciente = document.getElementById("formPaciente");
-const tabelaPacientes = document.getElementById("tabelaPacientes");
-const mensagemPacientes = document.getElementById("mensagemPacientes");
-const buscaPaciente = document.getElementById("buscaPaciente");
-const btnSalvarPaciente = document.getElementById("btnSalvarPaciente");
+const dashboard = el("dashboard");
+const carregamento = el("carregamento");
+const textoCarregamento = el("textoCarregamento");
 
 let agendamentos = [];
 let pacientes = [];
+let consultas = [];
 let ocupado = false;
+let versaoHistorico = 0;
 
 const statusLabels = {
     pendente: "Pendente",
@@ -45,6 +33,13 @@ const turnoLabels = {
     noite: "Noite"
 };
 
+const estadosAgenda = {
+    agendada: "Agendada",
+    compareceu: "Compareceu",
+    faltou: "Faltou",
+    cancelada: "Cancelada"
+};
+
 // ======================================================
 // 2. COMUNICAÇÃO COM A API
 // ======================================================
@@ -59,15 +54,8 @@ async function requisicao(url, opcoes = {}) {
     });
 
     if (resposta.status === 401) {
-
-        dashboard.hidden = true;
-        agendamentos = [];
-        pacientes = [];
-        tabela.replaceChildren();
-        tabelaPacientes.replaceChildren();
-
+        limparDados();
         window.location.replace("/admin/");
-
         throw new Error("Sessão expirada.");
     }
 
@@ -82,107 +70,105 @@ async function requisicao(url, opcoes = {}) {
     return dados;
 }
 
+function enviarDados(url, metodo, dados) {
+
+    return requisicao(url, {
+        method: metodo,
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(dados)
+    });
+}
+
+function limparDados() {
+
+    dashboard.hidden = true;
+
+    agendamentos = [];
+    pacientes = [];
+    consultas = [];
+
+    versaoHistorico++;
+
+    [
+        "tabelaSolicitacoes",
+        "tabelaPacientes",
+        "tabelaConsultas",
+        "tabelaEvolucoes",
+        "consultaPaciente",
+        "evoPaciente",
+        "evoConsulta"
+    ].forEach(id => el(id)?.replaceChildren());
+
+    document.querySelectorAll("form").forEach(form => {
+        form.reset();
+    });
+}
+
 // ======================================================
 // 3. MENSAGENS
 // ======================================================
 
-function mostrarMensagem(texto, sucesso = false) {
+function mostrarMensagem(id, texto, sucesso = false) {
 
-    mensagem.textContent = texto;
-    mensagem.hidden = !texto;
+    const elemento = el(id);
 
-    mensagem.classList.toggle("sucesso", sucesso);
-}
+    if (!elemento) return;
 
-function mostrarMensagemPacientes(texto, sucesso = false) {
+    elemento.textContent = texto;
+    elemento.hidden = !texto;
 
-    mensagemPacientes.textContent = texto;
-    mensagemPacientes.hidden = !texto;
-
-    mensagemPacientes.classList.toggle("sucesso", sucesso);
+    elemento.classList.toggle("sucesso", sucesso);
 }
 
 // ======================================================
-// 4. VERIFICAR SESSÃO
+// 4. FORMATAÇÃO E FUNÇÕES AUXILIARES
 // ======================================================
 
-async function verificarSessao() {
+function hoje() {
 
-    await requisicao("/api/auth/me");
+    const data = new Date();
 
-    document.getElementById("boasVindas").textContent =
-        "Bem-vinda, Helena Martins.";
+    const ano = data.getFullYear();
 
-    document.getElementById("perfilNome").textContent =
-        "Helena Martins";
+    const mes = String(
+        data.getMonth() + 1
+    ).padStart(2, "0");
 
-    document.getElementById("perfilInicial").textContent =
-        "H";
+    const dia = String(
+        data.getDate()
+    ).padStart(2, "0");
 
-    document.getElementById("perfilCrp").textContent =
-        "Perfil demonstrativo";
+    return `${ano}-${mes}-${dia}`;
 }
 
-// ======================================================
-// 5. CARREGAR INDICADORES
-// ======================================================
+function normalizar(valor) {
 
-async function carregarResumo() {
-
-    const dados = await requisicao("/api/dashboard/resumo");
-
-    const resumo = dados.resumo;
-
-    document.getElementById("totalSolicitacoes").textContent =
-        resumo.solicitacoes;
-
-    document.getElementById("totalPendentes").textContent =
-        resumo.pendentes;
-
-    document.getElementById("totalPacientes").textContent =
-        resumo.pacientes;
-
-    document.getElementById("totalConsultas").textContent =
-        resumo.consultas;
+    return String(valor || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
 }
 
-// ======================================================
-// 6. CARREGAR AGENDAMENTOS E PACIENTES
-// ======================================================
+function paraInputData(valor) {
 
-async function carregarAgendamentos() {
-
-    const dados = await requisicao(
-        "/api/dashboard/agendamentos"
-    );
-
-    agendamentos = dados.agendamentos.map(item => ({
-        id_solicitacao: item.id_solicitacao,
-        nome: `Paciente Teste ${item.id_solicitacao}`,
-        whatsapp: "00000000000",
-        modalidade: item.modalidade,
-        turno: item.turno,
-        status: item.status,
-        criado_em: item.criado_em
-    }));
-
-    renderizarTabela();
+    return valor ? String(valor).slice(0, 10) : "";
 }
 
-async function carregarPacientes() {
+function formatarDataSimples(valor) {
 
-    const dados = await requisicao(
-        "/api/dashboard/pacientes"
-    );
+    if (!valor) return "—";
 
-    pacientes = dados.pacientes || [];
+    const partes = paraInputData(valor).split("-");
 
-    renderizarTabelaPacientes();
+    if (partes.length === 3) {
+        return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    return valor;
 }
-
-// ======================================================
-// 7. FORMATAÇÃO
-// ======================================================
 
 function formatarData(valor) {
 
@@ -192,27 +178,17 @@ function formatarData(valor) {
 
     if (Number.isNaN(data.getTime())) return "—";
 
-    return data.toLocaleString("pt-BR", {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit"
-    });
+    return data.toLocaleString("pt-BR");
 }
 
-function formatarDataSimples(valor) {
+function formatarConsulta(valor) {
 
     if (!valor) return "—";
 
-    const texto = String(valor).slice(0, 10);
-    const partes = texto.split("-");
+    const texto = String(valor);
 
-    if (partes.length === 3) {
-        return `${partes[2]}/${partes[1]}/${partes[0]}`;
-    }
-
-    return texto;
+    return formatarDataSimples(texto)
+        + " " + texto.slice(11, 16);
 }
 
 function formatarTelefone(valor) {
@@ -236,109 +212,6 @@ function formatarTelefone(valor) {
     return numero || "—";
 }
 
-function normalizar(valor) {
-
-    return String(valor || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim();
-}
-
-// ======================================================
-// 8. CONTATO DEMONSTRATIVO E CONVERSÃO
-// ======================================================
-
-function simularContato(id) {
-
-    mostrarMensagem(
-        `Contato simulado com Paciente Teste ${id}. ` +
-        "Nenhuma mensagem real foi enviada.",
-        true
-    );
-}
-
-function preencherPacienteDeSolicitacao(item) {
-
-    document.getElementById("pacNome").value = item.nome;
-    document.getElementById("pacTelefone").value = "00000000000";
-    document.getElementById("pacInicio").value =
-        new Date().toISOString().slice(0, 10);
-    document.getElementById("pacRelato").value =
-        `Convertido da solicitação #${item.id_solicitacao} (${modalidadeLabels[item.modalidade] || item.modalidade} - ${turnoLabels[item.turno] || item.turno}).`;
-
-    const secaoPacientes = document.getElementById("pacientes");
-    secaoPacientes.scrollIntoView({ behavior: "smooth" });
-    document.getElementById("pacNascimento").focus();
-
-    mostrarMensagemPacientes(
-        `Dados de "${item.nome}" preenchidos abaixo. Informe a data de nascimento e clique em Cadastrar.`,
-        true
-    );
-}
-
-// ======================================================
-// 9. FILTROS
-// ======================================================
-
-function filtrarAgendamentos() {
-
-    const busca = normalizar(campoBusca.value);
-    const status = filtroStatus.value;
-    const modalidade = filtroModalidade.value;
-
-    const buscaNumerica = busca.replace(/\D/g, "");
-
-    return agendamentos.filter(item => {
-
-        const nome = normalizar(item.nome);
-
-        const telefone = String(
-            item.whatsapp || ""
-        ).replace(/\D/g, "");
-
-        const correspondeBusca =
-            !busca ||
-            nome.includes(busca) ||
-            (
-                /^[\d\s()+.-]+$/.test(busca) &&
-                buscaNumerica.length > 0 &&
-                telefone.includes(buscaNumerica)
-            );
-
-        const correspondeStatus =
-            !status || item.status === status;
-
-        const correspondeModalidade =
-            !modalidade || item.modalidade === modalidade;
-
-        return correspondeBusca &&
-            correspondeStatus &&
-            correspondeModalidade;
-    });
-}
-
-function filtrarPacientes() {
-
-    const busca = normalizar(buscaPaciente.value);
-    const buscaNumerica = busca.replace(/\D/g, "");
-
-    return pacientes.filter(item => {
-        const nome = normalizar(item.nome_completo);
-        const telefone = String(item.telefone || "").replace(/\D/g, "");
-
-        return (
-            !busca ||
-            nome.includes(busca) ||
-            (buscaNumerica.length > 0 && telefone.includes(buscaNumerica))
-        );
-    });
-}
-
-// ======================================================
-// 10. CRIAR CÉLULAS
-// ======================================================
-
 function criarCelula(linha, valor) {
 
     const celula = document.createElement("td");
@@ -350,513 +223,1507 @@ function criarCelula(linha, valor) {
     return celula;
 }
 
-// ======================================================
-// 11. ALTERAR STATUS
-// ======================================================
+function tabelaVazia(corpo, texto, colunas) {
 
-async function atualizarStatus(id, status) {
+    const linha = corpo.insertRow();
 
-    const idValido = Number(id);
+    const celula = criarCelula(linha, texto);
 
-    if (!Number.isSafeInteger(idValido) || idValido <= 0) {
-        throw new Error("Identificador inválido.");
-    }
+    celula.colSpan = colunas;
+    celula.className = "empty-state";
+}
 
-    if (!Object.hasOwn(statusLabels, status)) {
-        throw new Error("Status inválido.");
-    }
+function criarBotao(texto, classe, acao) {
 
-    return requisicao(
-        `/api/dashboard/agendamentos/${idValido}/status`,
-        {
-            method: "PATCH",
+    const botao = document.createElement("button");
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+    botao.type = "button";
+    botao.className = classe;
+    botao.textContent = texto;
 
-            body: JSON.stringify({ status })
-        }
-    );
+    botao.addEventListener("click", acao);
+
+    return botao;
+}
+
+function correspondeBusca(nome, telefone, busca) {
+
+    const numero = busca.replace(/\D/g, "");
+
+    return !busca
+        || normalizar(nome).includes(busca)
+        || (
+            /^[\d\s()+.-]+$/.test(busca)
+            && numero.length > 0
+            && String(telefone || "")
+                .replace(/\D/g, "")
+                .includes(numero)
+        );
 }
 
 // ======================================================
-// 12. RENDERIZAR TABELA DE SOLICITAÇÕES
+// 5. VERIFICAR SESSÃO
+// ======================================================
+
+async function verificarSessao() {
+
+    await requisicao("/api/auth/me");
+
+    el("boasVindas").textContent =
+        "Bem-vinda, Helena Martins.";
+
+    el("perfilNome").textContent =
+        "Helena Martins";
+
+    el("perfilInicial").textContent = "H";
+
+    el("perfilCrp").textContent =
+        "Perfil demonstrativo";
+}
+
+// ======================================================
+// 6. INDICADORES DO DASHBOARD
+// ======================================================
+
+async function carregarResumo() {
+
+    const dados = await requisicao(
+        "/api/dashboard/resumo"
+    );
+
+    const resumo = dados.resumo;
+
+    el("totalSolicitacoes").textContent =
+        resumo.solicitacoes;
+
+    el("totalPendentes").textContent =
+        resumo.pendentes;
+
+    el("totalPacientes").textContent =
+        resumo.pacientes;
+
+    el("totalConsultas").textContent =
+        resumo.consultas;
+}
+
+// ======================================================
+// 7. CARREGAR SOLICITAÇÕES
+// ======================================================
+
+async function carregarAgendamentos() {
+
+    const dados = await requisicao(
+        "/api/dashboard/agendamentos"
+    );
+
+    agendamentos = (dados.agendamentos || []).map(item => ({
+        ...item,
+        nome: `Paciente Teste ${item.id_solicitacao}`,
+        whatsapp: "00000000000"
+    }));
+
+    renderizarTabela();
+}
+
+// ======================================================
+// 8. TABELA DE SOLICITAÇÕES
 // ======================================================
 
 function renderizarTabela() {
 
-    const registros = filtrarAgendamentos();
+    const corpo = el("tabelaSolicitacoes");
 
-    tabela.replaceChildren();
+    const busca = normalizar(el("busca").value);
 
-    document.getElementById("totalRegistros").textContent =
+    const status = el("filtroStatus").value;
+
+    const modalidade = el("filtroModalidade").value;
+
+    const registros = agendamentos.filter(item => {
+
+        return correspondeBusca(
+            item.nome,
+            item.whatsapp,
+            busca
+        )
+        && (!status || item.status === status)
+        && (!modalidade || item.modalidade === modalidade);
+    });
+
+    corpo.replaceChildren();
+
+    el("totalRegistros").textContent =
         `Exibindo ${registros.length} de ${agendamentos.length} solicitações.`;
 
-    if (registros.length === 0) {
+    if (!registros.length) {
 
-        const linha = document.createElement("tr");
-
-        const celula = criarCelula(
-            linha,
-            "Nenhuma solicitação encontrada."
+        tabelaVazia(
+            corpo,
+            "Nenhuma solicitação encontrada.",
+            8
         );
-
-        celula.colSpan = 8;
-        celula.className = "empty-state";
-
-        tabela.appendChild(linha);
 
         return;
     }
 
     registros.forEach(item => {
 
-        const linha = document.createElement("tr");
+        const linha = corpo.insertRow();
 
         criarCelula(linha, item.id_solicitacao);
         criarCelula(linha, item.nome);
-        criarCelula(linha, formatarTelefone(item.whatsapp));
 
         criarCelula(
             linha,
-            modalidadeLabels[item.modalidade] || item.modalidade
+            formatarTelefone(item.whatsapp)
         );
 
         criarCelula(
             linha,
-            turnoLabels[item.turno] || item.turno
+            modalidadeLabels[item.modalidade]
         );
 
-        criarCelula(linha, formatarData(item.criado_em));
+        criarCelula(
+            linha,
+            turnoLabels[item.turno]
+        );
 
-        // SELETOR DE STATUS
+        criarCelula(
+            linha,
+            formatarData(item.criado_em)
+        );
 
-        const celulaStatus = document.createElement("td");
+        const celulaStatus = linha.insertCell();
+
         const seletor = document.createElement("select");
-
-        seletor.className = "status-select";
-
-        seletor.setAttribute(
-            "aria-label",
-            `Status da solicitação ${item.id_solicitacao}`
-        );
 
         Object.entries(statusLabels).forEach(([valor, texto]) => {
 
-            const option = document.createElement("option");
-
-            option.value = valor;
-            option.textContent = texto;
-            option.selected = valor === item.status;
-
-            seletor.appendChild(option);
+            seletor.add(new Option(
+                texto,
+                valor,
+                false,
+                valor === item.status
+            ));
         });
 
-        function atualizarCor() {
-            seletor.className =
-                `status-select status-${seletor.value}`;
-        }
-
-        atualizarCor();
+        seletor.className =
+            `status-select status-${item.status}`;
 
         celulaStatus.appendChild(seletor);
-        linha.appendChild(celulaStatus);
 
-        // BOTÕES DE AÇÃO
+        const celulaAcoes = linha.insertCell();
 
-        const celulaAcoes = document.createElement("td");
         const acoes = document.createElement("div");
 
         acoes.className = "action-buttons";
 
-        // CONTATO SIMULADO
+        const btnContato = criarBotao(
+            "Simular contato",
+            "btn-whatsapp",
+            () => {
 
-        const btnContato = document.createElement("button");
+                mostrarMensagem(
+                    "mensagemDashboard",
+                    `Contato simulado com ${item.nome}. Nenhuma mensagem real foi enviada.`,
+                    true
+                );
+            }
+        );
 
-        btnContato.type = "button";
-        btnContato.className = "btn-whatsapp";
-        btnContato.textContent = "Simular contato";
+        const btnConverter = criarBotao(
+            "Cadastrar paciente",
+            "btn-secondary",
+            () => preencherPacienteDeSolicitacao(item)
+        );
 
-        btnContato.title =
-            "Demonstração sem envio de mensagens reais";
+        const btnSalvar = criarBotao(
+            "Salvar",
+            "btn-save",
+            async () => {
 
-        btnContato.addEventListener("click", () => {
-            simularContato(item.id_solicitacao);
-        });
+                if (ocupado) return;
 
-        acoes.appendChild(btnContato);
+                ocupado = true;
 
-        // CONVERTER EM PACIENTE
+                btnSalvar.disabled = true;
+                seletor.disabled = true;
 
-        const btnConverter = document.createElement("button");
+                try {
 
-        btnConverter.type = "button";
-        btnConverter.className = "btn-secondary";
-        btnConverter.textContent = "Cadastrar paciente";
+                    await enviarDados(
+                        `/api/dashboard/agendamentos/${item.id_solicitacao}/status`,
+                        "PATCH",
+                        { status: seletor.value }
+                    );
 
-        btnConverter.addEventListener("click", () => {
-            preencherPacienteDeSolicitacao(item);
-        });
+                    item.status = seletor.value;
 
-        acoes.appendChild(btnConverter);
+                    renderizarTabela();
 
-        // SALVAR STATUS
+                    mostrarMensagem(
+                        "mensagemDashboard",
+                        "Status atualizado com sucesso!",
+                        true
+                    );
 
-        const btnSalvar = document.createElement("button");
+                    await carregarResumo();
 
-        btnSalvar.type = "button";
-        btnSalvar.className = "btn-save";
-        btnSalvar.textContent = "Salvar";
+                } catch (erro) {
+
+                    mostrarMensagem(
+                        "mensagemDashboard",
+                        erro.message
+                    );
+
+                } finally {
+
+                    ocupado = false;
+                    seletor.disabled = false;
+
+                    btnSalvar.disabled =
+                        seletor.value === item.status;
+                }
+            }
+        );
+
         btnSalvar.disabled = true;
 
         seletor.addEventListener("change", () => {
 
-            atualizarCor();
+            seletor.className =
+                `status-select status-${seletor.value}`;
 
             btnSalvar.disabled =
                 seletor.value === item.status;
         });
 
-        btnSalvar.addEventListener("click", async () => {
-
-            if (ocupado) return;
-
-            ocupado = true;
-
-            const novoStatus = seletor.value;
-
-            btnSalvar.disabled = true;
-            seletor.disabled = true;
-            btnAtualizar.disabled = true;
-            btnSalvar.textContent = "Salvando...";
-
-            mostrarMensagem("");
-
-            try {
-
-                await atualizarStatus(
-                    item.id_solicitacao,
-                    novoStatus
-                );
-
-                item.status = novoStatus;
-
-                renderizarTabela();
-
-                mostrarMensagem(
-                    "Status atualizado com sucesso!",
-                    true
-                );
-
-                try {
-
-                    await carregarResumo();
-
-                } catch {
-
-                    mostrarMensagem(
-                        "Status salvo, mas os indicadores não foram atualizados."
-                    );
-                }
-
-            } catch (erro) {
-
-                mostrarMensagem(erro.message);
-
-            } finally {
-
-                ocupado = false;
-                seletor.disabled = false;
-                btnAtualizar.disabled = false;
-                btnSalvar.textContent = "Salvar";
-
-                btnSalvar.disabled =
-                    seletor.value === item.status;
-            }
-        });
-
-        acoes.appendChild(btnSalvar);
+        acoes.append(
+            btnContato,
+            btnConverter,
+            btnSalvar
+        );
 
         celulaAcoes.appendChild(acoes);
-        linha.appendChild(celulaAcoes);
-
-        tabela.appendChild(linha);
     });
 }
 
 // ======================================================
-// 12B. RENDERIZAR TABELA DE PACIENTES
+// 9. CONVERTER SOLICITAÇÃO EM PACIENTE
+// ======================================================
+
+function preencherPacienteDeSolicitacao(item) {
+
+    el("pacNome").value = item.nome;
+
+    el("pacTelefone").value = "00000000000";
+
+    el("pacInicio").value = hoje();
+
+    el("pacRelato").value =
+        `Convertido da solicitação #${item.id_solicitacao} (${modalidadeLabels[item.modalidade] || item.modalidade} - ${turnoLabels[item.turno] || item.turno}).`;
+
+    el("pacientes").scrollIntoView({
+        behavior: "smooth"
+    });
+
+    el("pacNascimento").focus();
+
+    mostrarMensagem(
+        "mensagemPacientes",
+        "Dados preenchidos. Informe a data de nascimento.",
+        true
+    );
+}
+
+// ======================================================
+// 10. CARREGAR PACIENTES
+// ======================================================
+
+async function carregarPacientes() {
+
+    const dados = await requisicao(
+        "/api/dashboard/pacientes"
+    );
+
+    pacientes = dados.pacientes || [];
+
+    renderizarTabelaPacientes();
+
+    preencherPacientesAgenda();
+
+    preencherPacientesProntuario();
+}
+
+// ======================================================
+// 11. TABELA DE PACIENTES
 // ======================================================
 
 function renderizarTabelaPacientes() {
 
-    const registros = filtrarPacientes();
+    const corpo = el("tabelaPacientes");
 
-    tabelaPacientes.replaceChildren();
+    const busca = normalizar(
+        el("buscaPaciente").value
+    );
 
-    document.getElementById("totalRegistrosPacientes").textContent =
-        `Exibindo ${registros.length} de ${pacientes.length} pacientes demonstrativos.`;
+    const registros = pacientes.filter(item => {
 
-    if (registros.length === 0) {
+        return correspondeBusca(
+            item.nome_completo,
+            item.telefone,
+            busca
+        );
+    });
 
-        const linha = document.createElement("tr");
-        const celula = criarCelula(
-            linha,
-            "Nenhum paciente demonstrativo cadastrado."
+    corpo.replaceChildren();
+
+    el("totalRegistrosPacientes").textContent =
+        `Exibindo ${registros.length} de ${pacientes.length} pacientes.`;
+
+    if (!registros.length) {
+
+        tabelaVazia(
+            corpo,
+            "Nenhum paciente encontrado.",
+            7
         );
 
-        celula.colSpan = 7;
-        celula.className = "empty-state";
-
-        tabelaPacientes.appendChild(linha);
         return;
     }
 
     registros.forEach(item => {
 
-        const linha = document.createElement("tr");
+        const linha = corpo.insertRow();
 
         criarCelula(linha, item.id_paciente);
+
         criarCelula(linha, item.nome_completo);
-        criarCelula(linha, formatarDataSimples(item.data_nascimento));
-        criarCelula(linha, formatarTelefone(item.telefone));
-        criarCelula(linha, formatarDataSimples(item.data_inicio));
-        criarCelula(linha, item.relato_inicial || "—");
 
-        const celulaAcoes = document.createElement("td");
-        const btnExcluir = document.createElement("button");
+        criarCelula(
+            linha,
+            formatarDataSimples(item.data_nascimento)
+        );
 
-        btnExcluir.type = "button";
-        btnExcluir.className = "btn-danger";
-        btnExcluir.textContent = "Remover";
+        criarCelula(
+            linha,
+            formatarTelefone(item.telefone)
+        );
 
-        btnExcluir.addEventListener("click", async () => {
+        criarCelula(
+            linha,
+            formatarDataSimples(item.data_inicio)
+        );
 
-            if (ocupado) return;
-            ocupado = true;
-            btnExcluir.disabled = true;
-            mostrarMensagemPacientes("");
+        criarCelula(
+            linha,
+            item.relato_inicial || "—"
+        );
 
-            try {
-                await requisicao(
-                    `/api/dashboard/pacientes/${item.id_paciente}`,
-                    { method: "DELETE" }
-                );
+        const celula = linha.insertCell();
 
-                await Promise.all([
-                    carregarPacientes(),
-                    carregarResumo()
-                ]);
+        const acoes = document.createElement("div");
 
-                mostrarMensagemPacientes(
-                    "Paciente demonstrativo removido.",
-                    true
-                );
-            } catch (erro) {
-                mostrarMensagemPacientes(erro.message);
-                btnExcluir.disabled = false;
-            } finally {
-                ocupado = false;
+        acoes.className = "action-buttons";
+
+        const editar = criarBotao(
+            "Editar",
+            "btn-secondary",
+            () => abrirEdicaoPaciente(item)
+        );
+
+        const prontuario = criarBotao(
+            "Prontuário",
+            "btn-secondary",
+            () => {
+
+                el("evoPaciente").value =
+                    String(item.id_paciente);
+
+                atualizarProntuario();
+
+                el("prontuarios").scrollIntoView({
+                    behavior: "smooth"
+                });
             }
-        });
+        );
 
-        celulaAcoes.appendChild(btnExcluir);
-        linha.appendChild(celulaAcoes);
+        const remover = criarBotao(
+            "Remover",
+            "btn-danger",
+            async () => {
 
-        tabelaPacientes.appendChild(linha);
+                if (ocupado) return;
+
+                if (!confirm("Remover este paciente fictício?")) {
+                    return;
+                }
+
+                ocupado = true;
+
+                remover.disabled = true;
+
+                try {
+
+                    await requisicao(
+                        `/api/dashboard/pacientes/${item.id_paciente}`,
+                        { method: "DELETE" }
+                    );
+
+                    if (
+                        Number(el("editPacId").value)
+                        === Number(item.id_paciente)
+                    ) {
+                        fecharEdicaoPaciente();
+                    }
+
+                    await Promise.all([
+                        carregarPacientes(),
+                        carregarResumo()
+                    ]);
+
+                    mostrarMensagem(
+                        "mensagemPacientes",
+                        "Paciente removido com sucesso.",
+                        true
+                    );
+
+                } catch (erro) {
+
+                    mostrarMensagem(
+                        "mensagemPacientes",
+                        erro.message
+                    );
+
+                } finally {
+
+                    ocupado = false;
+                    remover.disabled = false;
+                }
+            }
+        );
+
+        acoes.append(editar, prontuario, remover);
+
+        celula.appendChild(acoes);
     });
 }
 
 // ======================================================
-// 13. CADASTRAR PACIENTE DEMONSTRATIVO
+// 12. CADASTRAR PACIENTE
 // ======================================================
 
-formPaciente.addEventListener("submit", async evento => {
+function dadosPaciente(prefixo) {
 
-    evento.preventDefault();
+    return {
 
-    if (ocupado) return;
-    ocupado = true;
+        nome_completo:
+            el(prefixo + "Nome").value.trim(),
 
-    btnSalvarPaciente.disabled = true;
-    btnSalvarPaciente.textContent = "Cadastrando...";
-    mostrarMensagemPacientes("");
+        data_nascimento:
+            el(prefixo + "Nascimento").value,
 
-    const payload = {
-        nome_completo: document.getElementById("pacNome").value.trim(),
-        data_nascimento: document.getElementById("pacNascimento").value,
-        telefone: document.getElementById("pacTelefone").value.trim(),
-        data_inicio: document.getElementById("pacInicio").value,
-        email: document.getElementById("pacEmail").value.trim(),
-        cpf: document.getElementById("pacCpf").value.trim(),
-        relato_inicial: document.getElementById("pacRelato").value.trim()
+        telefone:
+            el(prefixo + "Telefone").value.trim(),
+
+        data_inicio:
+            el(prefixo + "Inicio").value,
+
+        email:
+            el(prefixo + "Email").value.trim(),
+
+        cpf:
+            el(prefixo + "Cpf").value.trim(),
+
+        relato_inicial:
+            el(prefixo + "Relato").value.trim()
     };
+}
+
+el("formPaciente").addEventListener(
+    "submit",
+    async evento => {
+
+        evento.preventDefault();
+
+        if (ocupado) return;
+
+        ocupado = true;
+
+        const botao = el("btnSalvarPaciente");
+
+        botao.disabled = true;
+        botao.textContent = "Cadastrando...";
+
+        try {
+
+            await enviarDados(
+                "/api/dashboard/pacientes",
+                "POST",
+                dadosPaciente("pac")
+            );
+
+            el("formPaciente").reset();
+
+            el("pacInicio").value = hoje();
+
+            await Promise.all([
+                carregarPacientes(),
+                carregarResumo()
+            ]);
+
+            mostrarMensagem(
+                "mensagemPacientes",
+                "Paciente cadastrado com sucesso!",
+                true
+            );
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "mensagemPacientes",
+                erro.message
+            );
+
+        } finally {
+
+            ocupado = false;
+
+            botao.disabled = false;
+
+            botao.textContent =
+                "Cadastrar paciente fictício";
+        }
+    }
+);
+
+// ======================================================
+// 13. EDITAR PACIENTE
+// ======================================================
+
+function abrirEdicaoPaciente(item) {
+
+    el("editPacId").value = item.id_paciente;
+
+    el("editPacNome").value =
+        item.nome_completo || "";
+
+    el("editPacNascimento").value =
+        paraInputData(item.data_nascimento);
+
+    el("editPacTelefone").value =
+        item.telefone || "";
+
+    el("editPacInicio").value =
+        paraInputData(item.data_inicio);
+
+    el("editPacEmail").value =
+        item.email || "";
+
+    el("editPacCpf").value =
+        item.cpf || "";
+
+    el("editPacRelato").value =
+        item.relato_inicial || "";
+
+    el("tituloEdicaoPaciente").textContent =
+        `Editando paciente #${item.id_paciente} — ${item.nome_completo}`;
+
+    el("formEditarPaciente").hidden = false;
+
+    el("formEditarPaciente").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+function fecharEdicaoPaciente() {
+
+    el("formEditarPaciente").reset();
+
+    el("editPacId").value = "";
+
+    el("formEditarPaciente").hidden = true;
+}
+
+el("btnCancelarEdicao").addEventListener(
+    "click",
+    fecharEdicaoPaciente
+);
+
+el("formEditarPaciente").addEventListener(
+    "submit",
+    async evento => {
+
+        evento.preventDefault();
+
+        if (ocupado) return;
+
+        const id = Number(el("editPacId").value);
+
+        if (!Number.isSafeInteger(id) || id <= 0) {
+            return;
+        }
+
+        ocupado = true;
+
+        const botao = el("btnAtualizarPaciente");
+
+        botao.disabled = true;
+
+        try {
+
+            await enviarDados(
+                `/api/dashboard/pacientes/${id}`,
+                "PATCH",
+                dadosPaciente("editPac")
+            );
+
+            fecharEdicaoPaciente();
+
+            await carregarPacientes();
+
+            mostrarMensagem(
+                "mensagemPacientes",
+                "Paciente atualizado com sucesso!",
+                true
+            );
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "mensagemPacientes",
+                erro.message
+            );
+
+        } finally {
+
+            ocupado = false;
+
+            botao.disabled = false;
+        }
+    }
+);
+
+// ======================================================
+// 14. AGENDA - SELETOR DE PACIENTES
+// ======================================================
+
+function preencherSeletorPacientes(id) {
+
+    const seletor = el(id);
+
+    const anterior = seletor.value;
+
+    seletor.replaceChildren(
+        new Option("Selecione um paciente", "")
+    );
+
+    pacientes.forEach(paciente => {
+
+        seletor.add(new Option(
+            paciente.nome_completo,
+            String(paciente.id_paciente)
+        ));
+    });
+
+    seletor.value = anterior;
+
+    if (seletor.selectedIndex === -1) {
+        seletor.value = "";
+    }
+}
+
+function preencherPacientesAgenda() {
+
+    preencherSeletorPacientes("consultaPaciente");
+}
+
+// ======================================================
+// 15. CARREGAR CONSULTAS
+// ======================================================
+
+async function carregarConsultas() {
+
+    const dados = await requisicao(
+        "/api/dashboard/consultas"
+    );
+
+    consultas = dados.consultas || [];
+
+    renderizarConsultas();
+
+    preencherConsultasProntuario();
+}
+
+// ======================================================
+// 16. RENDERIZAR AGENDA
+// ======================================================
+
+function renderizarConsultas() {
+
+    const corpo = el("tabelaConsultas");
+
+    corpo.replaceChildren();
+
+    const busca = normalizar(
+        el("buscaConsulta").value
+    );
+
+    const data = el("dataFiltroConsulta").value;
+
+    const status = el("statusFiltroConsulta").value;
+
+    const lista = consultas.filter(consulta => {
+
+        return normalizar(consulta.nome_completo)
+            .includes(busca)
+
+            && (
+                !data ||
+                String(consulta.data_consulta).startsWith(data)
+            )
+
+            && (
+                !status ||
+                consulta.status === status
+            );
+    });
+
+    if (!lista.length) {
+
+        tabelaVazia(
+            corpo,
+            "Nenhuma consulta encontrada.",
+            6
+        );
+
+        return;
+    }
+
+    lista.forEach(consulta => {
+
+        const linha = corpo.insertRow();
+
+        criarCelula(linha, consulta.id_consulta);
+
+        criarCelula(linha, consulta.nome_completo);
+
+        criarCelula(
+            linha,
+            formatarConsulta(consulta.data_consulta)
+        );
+
+        criarCelula(
+            linha,
+            estadosAgenda[consulta.status]
+        );
+
+        criarCelula(
+            linha,
+            consulta.observacoes || "—"
+        );
+
+        const celula = linha.insertCell();
+
+        celula.appendChild(
+            criarBotao(
+                "Editar",
+                "btn-secondary",
+                () => abrirEdicaoConsulta(consulta)
+            )
+        );
+    });
+}
+
+function abrirEdicaoConsulta(consulta) {
+
+    el("consultaId").value =
+        consulta.id_consulta;
+
+    el("consultaPaciente").value =
+        consulta.id_paciente;
+
+    // Preserva o vínculo com o paciente original.
+
+    el("consultaPaciente").disabled = true;
+
+    el("consultaData").value =
+        String(consulta.data_consulta)
+            .replace(" ", "T")
+            .slice(0, 16);
+
+    el("consultaStatus").disabled = false;
+
+    el("consultaStatus").value =
+        consulta.status;
+
+    el("consultaObs").value =
+        consulta.observacoes || "";
+
+    el("salvarConsulta").textContent =
+        "Salvar alterações";
+
+    el("cancelarEdicaoConsulta").hidden = false;
+
+    el("formAgenda").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+function limparAgenda() {
+
+    el("formAgenda").reset();
+
+    el("consultaId").value = "";
+
+    el("consultaPaciente").disabled = false;
+
+    el("consultaStatus").value = "agendada";
+
+    el("consultaStatus").disabled = true;
+
+    el("salvarConsulta").textContent =
+        "Agendar consulta";
+
+    el("cancelarEdicaoConsulta").hidden = true;
+}
+
+// ======================================================
+// 17. CADASTRAR E EDITAR CONSULTAS
+// ======================================================
+
+el("formAgenda").addEventListener(
+    "submit",
+    async evento => {
+
+        evento.preventDefault();
+
+        if (ocupado) return;
+
+        ocupado = true;
+
+        const botao = el("salvarConsulta");
+
+        botao.disabled = true;
+
+        const id = el("consultaId").value;
+
+        try {
+
+            const dados = {
+
+                id_paciente:
+                    Number(el("consultaPaciente").value),
+
+                data_consulta:
+                    el("consultaData").value,
+
+                status:
+                    el("consultaStatus").value,
+
+                observacoes:
+                    el("consultaObs").value.trim()
+            };
+
+            await enviarDados(
+                "/api/dashboard/consultas"
+                    + (id ? "/" + id : ""),
+
+                id ? "PATCH" : "POST",
+
+                dados
+            );
+
+            limparAgenda();
+
+            mostrarMensagem(
+                "mensagemAgenda",
+                "Consulta salva com sucesso!",
+                true
+            );
+
+            await Promise.all([
+                carregarConsultas(),
+                carregarResumo()
+            ]);
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "mensagemAgenda",
+                erro.message
+            );
+
+        } finally {
+
+            ocupado = false;
+
+            botao.disabled = false;
+        }
+    }
+);
+
+el("cancelarEdicaoConsulta").addEventListener(
+    "click",
+    limparAgenda
+);
+
+el("atualizarAgenda").addEventListener(
+    "click",
+    async () => {
+
+        try {
+
+            await Promise.all([
+                carregarConsultas(),
+                carregarResumo()
+            ]);
+
+            mostrarMensagem(
+                "mensagemAgenda",
+                "Agenda atualizada.",
+                true
+            );
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "mensagemAgenda",
+                erro.message
+            );
+        }
+    }
+);
+
+// ======================================================
+// 18. PRONTUÁRIO - PREENCHER LISTA DE PACIENTES
+// ======================================================
+
+function preencherPacientesProntuario() {
+
+    const anterior = el("evoPaciente").value;
+
+    preencherSeletorPacientes("evoPaciente");
+
+    preencherConsultasProntuario();
+
+    if (
+        anterior &&
+        anterior !== el("evoPaciente").value
+    ) {
+        carregarEvolucoes();
+    }
+}
+
+// ======================================================
+// 19. PRONTUÁRIO - CONSULTAS VINCULADAS
+// ======================================================
+
+function preencherConsultasProntuario() {
+
+    const seletor = el("evoConsulta");
+
+    const anterior = seletor.value;
+
+    const pacienteId = el("evoPaciente").value;
+
+    seletor.replaceChildren(
+        new Option("Sem consulta vinculada", "")
+    );
+
+    seletor.disabled = !pacienteId;
+
+    if (!pacienteId) return;
+
+    // Mostrar somente consultas do paciente selecionado.
+
+    const consultasPaciente = consultas.filter(consulta => {
+
+        return String(consulta.id_paciente)
+            === pacienteId;
+    });
+
+    consultasPaciente.forEach(consulta => {
+
+        const texto =
+            formatarConsulta(consulta.data_consulta)
+            + " - "
+            + (estadosAgenda[consulta.status] || consulta.status);
+
+        seletor.add(new Option(
+            texto,
+            String(consulta.id_consulta)
+        ));
+    });
+
+    seletor.value = anterior;
+
+    if (seletor.selectedIndex === -1) {
+        seletor.value = "";
+    }
+}
+
+// ======================================================
+// 20. PRONTUÁRIO - CARREGAR HISTÓRICO
+// ======================================================
+
+async function carregarEvolucoes() {
+
+    const versao = ++versaoHistorico;
+
+    const corpo = el("tabelaEvolucoes");
+
+    const pacienteId = el("evoPaciente").value;
+
+    corpo.replaceChildren();
+
+    if (!pacienteId) {
+
+        tabelaVazia(
+            corpo,
+            "Selecione um paciente para visualizar o histórico.",
+            3
+        );
+
+        return;
+    }
+
+    tabelaVazia(
+        corpo,
+        "Carregando histórico...",
+        3
+    );
 
     try {
-        await requisicao("/api/dashboard/pacientes", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(payload)
+
+        const dados = await requisicao(
+            "/api/dashboard/evolucoes?id_paciente="
+            + encodeURIComponent(pacienteId)
+        );
+
+        // Evita exibir o histórico de outro paciente
+        // caso a seleção seja alterada durante a busca.
+
+        if (versao !== versaoHistorico) return;
+
+        corpo.replaceChildren();
+
+        const evolucoes = dados.evolucoes || [];
+
+        if (!evolucoes.length) {
+
+            tabelaVazia(
+                corpo,
+                "Nenhuma evolução registrada.",
+                3
+            );
+
+            return;
+        }
+
+        evolucoes.forEach(evolucao => {
+
+            const linha = corpo.insertRow();
+
+            criarCelula(
+                linha,
+                formatarDataSimples(evolucao.data_evolucao)
+            );
+
+            criarCelula(
+                linha,
+                evolucao.id_consulta
+                    ? `Consulta #${evolucao.id_consulta}`
+                    : "Sem consulta"
+            );
+
+            const conteudo = criarCelula(
+                linha,
+                evolucao.conteudo
+            );
+
+            conteudo.style.whiteSpace = "pre-wrap";
+
+            conteudo.style.overflowWrap = "anywhere";
         });
 
-        formPaciente.reset();
-        document.getElementById("pacInicio").value =
-            new Date().toISOString().slice(0, 10);
-
-        await Promise.all([
-            carregarPacientes(),
-            carregarResumo()
-        ]);
-
-        mostrarMensagemPacientes(
-            "Paciente demonstrativo cadastrado com sucesso!",
-            true
-        );
     } catch (erro) {
-        mostrarMensagemPacientes(erro.message);
-    } finally {
-        ocupado = false;
-        btnSalvarPaciente.disabled = false;
-        btnSalvarPaciente.textContent = "Cadastrar paciente fictício";
+
+        if (versao !== versaoHistorico) return;
+
+        corpo.replaceChildren();
+
+        tabelaVazia(
+            corpo,
+            "Não foi possível carregar o histórico.",
+            3
+        );
+
+        mostrarMensagem(
+            "msgEvolucao",
+            erro.message
+        );
     }
-});
+}
 
 // ======================================================
-// 14. EVENTOS DOS FILTROS E ATUALIZAÇÃO
+// 21. PRONTUÁRIO - ALTERAR PACIENTE
 // ======================================================
 
-campoBusca.addEventListener("input", renderizarTabela);
-filtroStatus.addEventListener("change", renderizarTabela);
-filtroModalidade.addEventListener("change", renderizarTabela);
-buscaPaciente.addEventListener("input", renderizarTabelaPacientes);
+function atualizarProntuario() {
 
-btnAtualizar.addEventListener("click", async () => {
+    el("evoConsulta").value = "";
 
-    if (ocupado) return;
+    mostrarMensagem("msgEvolucao", "");
 
-    ocupado = true;
+    preencherConsultasProntuario();
 
-    btnAtualizar.disabled = true;
-    btnAtualizar.textContent = "Atualizando...";
+    carregarEvolucoes();
+}
 
-    mostrarMensagem("");
+el("evoPaciente").addEventListener(
+    "change",
+    atualizarProntuario
+);
+
+// ======================================================
+// 22. PRONTUÁRIO - REGISTRAR EVOLUÇÃO
+// ======================================================
+
+el("formEvolucao").addEventListener(
+    "submit",
+    async evento => {
+
+        evento.preventDefault();
+
+        if (ocupado) return;
+
+        const pacienteId = Number(
+            el("evoPaciente").value
+        );
+
+        const consultaId =
+            el("evoConsulta").value;
+
+        const data =
+            el("evoData").value;
+
+        const conteudo =
+            el("evoConteudo").value.trim();
+
+        if (
+            !Number.isSafeInteger(pacienteId)
+            || pacienteId <= 0
+            || !data
+            || !conteudo
+            || conteudo.length > 2000
+        ) {
+
+            mostrarMensagem(
+                "msgEvolucao",
+                "Preencha corretamente os campos obrigatórios."
+            );
+
+            return;
+        }
+
+        ocupado = true;
+
+        const botao = el("formEvolucao")
+            .querySelector("button");
+
+        botao.disabled = true;
+
+        botao.textContent = "Registrando...";
+
+        el("evoPaciente").disabled = true;
+
+        el("evoConsulta").disabled = true;
+
+        el("evoData").disabled = true;
+
+        el("evoConteudo").disabled = true;
+
+        try {
+
+            await enviarDados(
+                "/api/dashboard/evolucoes",
+                "POST",
+                {
+                    id_paciente: pacienteId,
+
+                    id_consulta: consultaId
+                        ? Number(consultaId)
+                        : null,
+
+                    data_evolucao: data,
+
+                    conteudo: conteudo
+                }
+            );
+
+            el("evoConteudo").value = "";
+
+            el("evoConsulta").value = "";
+
+            el("evoData").value = hoje();
+
+            mostrarMensagem(
+                "msgEvolucao",
+                "Evolução registrada com sucesso!",
+                true
+            );
+
+            await carregarEvolucoes();
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "msgEvolucao",
+                erro.message
+            );
+
+        } finally {
+
+            ocupado = false;
+
+            botao.disabled = false;
+
+            botao.textContent = "Registrar evolução";
+
+            el("evoPaciente").disabled = false;
+
+            el("evoConsulta").disabled =
+                !el("evoPaciente").value;
+
+            el("evoData").disabled = false;
+
+            el("evoConteudo").disabled = false;
+        }
+    }
+);
+
+// ======================================================
+// 23. CONFIGURAÇÕES - APARÊNCIA DO PAINEL
+// ======================================================
+
+function aplicarTema(tema) {
+
+    const contraste = tema === "contraste";
+
+    document.body.classList.toggle(
+        "tema-contraste",
+        contraste
+    );
+
+    // Preferência visual demonstrativa.
+    // Não altera os dados do banco.
+
+    if (contraste) {
+
+        document.body.style.filter =
+            "contrast(1.25)";
+
+    } else {
+
+        document.body.style.filter = "";
+    }
+}
+
+function carregarConfiguracoes() {
+
+    let tema = "claro";
 
     try {
 
-        await Promise.all([
-            carregarResumo(),
-            carregarAgendamentos(),
-            carregarPacientes()
-        ]);
+        tema = localStorage.getItem(
+            "helena_tema"
+        ) || "claro";
 
-        mostrarMensagem("Informações atualizadas.", true);
-
-    } catch (erro) {
-
-        mostrarMensagem(erro.message);
-
-    } finally {
-
-        ocupado = false;
-
-        btnAtualizar.disabled = false;
-        btnAtualizar.textContent = "Atualizar";
+    } catch {
+        // Mantém o tema padrão.
     }
+
+    if (tema !== "contraste") {
+        tema = "claro";
+    }
+
+    el("temaDemo").value = tema;
+
+    aplicarTema(tema);
+}
+
+el("temaDemo").addEventListener(
+    "change",
+    () => {
+
+        const tema = el("temaDemo").value;
+
+        aplicarTema(tema);
+
+        try {
+
+            localStorage.setItem(
+                "helena_tema",
+                tema
+            );
+
+            el("msgTema").textContent =
+                "Preferência visual salva com sucesso!";
+
+        } catch {
+
+            el("msgTema").textContent =
+                "Tema aplicado, mas não foi possível salvar a preferência.";
+        }
+    }
+);
+
+// ======================================================
+// 24. FILTROS
+// ======================================================
+
+el("busca").addEventListener(
+    "input",
+    renderizarTabela
+);
+
+el("filtroStatus").addEventListener(
+    "change",
+    renderizarTabela
+);
+
+el("filtroModalidade").addEventListener(
+    "change",
+    renderizarTabela
+);
+
+el("buscaPaciente").addEventListener(
+    "input",
+    renderizarTabelaPacientes
+);
+
+[
+    "buscaConsulta",
+    "dataFiltroConsulta",
+    "statusFiltroConsulta"
+].forEach(id => {
+
+    el(id).addEventListener(
+        "input",
+        renderizarConsultas
+    );
 });
 
 // ======================================================
-// 15. MENU LATERAL
+// 25. ATUALIZAR DASHBOARD
 // ======================================================
 
-document.querySelectorAll(".sidebar-menu a").forEach(link => {
+el("btnAtualizar").addEventListener(
+    "click",
+    async () => {
+
+        if (ocupado) return;
+
+        ocupado = true;
+
+        const botao = el("btnAtualizar");
+
+        botao.disabled = true;
+
+        botao.textContent = "Atualizando...";
+
+        try {
+
+            await Promise.all([
+                carregarResumo(),
+                carregarAgendamentos(),
+                carregarPacientes(),
+                carregarConsultas()
+            ]);
+
+            await carregarEvolucoes();
+
+            mostrarMensagem(
+                "mensagemDashboard",
+                "Informações atualizadas!",
+                true
+            );
+
+        } catch (erro) {
+
+            mostrarMensagem(
+                "mensagemDashboard",
+                erro.message
+            );
+
+        } finally {
+
+            ocupado = false;
+
+            botao.disabled = false;
+
+            botao.textContent = "Atualizar";
+        }
+    }
+);
+
+// ======================================================
+// 26. MENU LATERAL
+// ======================================================
+
+document.querySelectorAll(
+    ".sidebar-menu a"
+).forEach(link => {
 
     link.addEventListener("click", () => {
 
-        document.querySelectorAll(".sidebar-menu a")
-            .forEach(item => item.classList.remove("active"));
+        document.querySelectorAll(
+            ".sidebar-menu a"
+        ).forEach(item => {
+
+            item.classList.remove("active");
+        });
 
         link.classList.add("active");
     });
 });
 
 // ======================================================
-// 16. ENCERRAR SESSÃO
+// 27. ENCERRAR SESSÃO
 // ======================================================
 
-btnSair.addEventListener("click", async () => {
+el("btnSair").addEventListener(
+    "click",
+    async () => {
 
-    btnSair.disabled = true;
+        el("btnSair").disabled = true;
 
-    try {
+        try {
 
-        await requisicao("/api/auth/logout", {
-            method: "POST"
-        });
+            await requisicao(
+                "/api/auth/logout",
+                { method: "POST" }
+            );
 
-        dashboard.hidden = true;
-        agendamentos = [];
-        pacientes = [];
-        tabela.replaceChildren();
-        tabelaPacientes.replaceChildren();
+            limparDados();
 
-        window.location.replace("/admin/");
+            window.location.replace("/admin/");
 
-    } catch (erro) {
+        } catch (erro) {
 
-        mostrarMensagem(erro.message);
+            mostrarMensagem(
+                "mensagemDashboard",
+                erro.message
+            );
 
-        btnSair.disabled = false;
+            el("btnSair").disabled = false;
+        }
     }
-});
+);
 
 // ======================================================
-// 17. INICIALIZAR DASHBOARD
-// ======================================================
-
-async function iniciarDashboard() {
-
-    try {
-
-        document.getElementById("pacInicio").value =
-            new Date().toISOString().slice(0, 10);
-
-        textoCarregamento.textContent =
-            "Verificando sessão...";
-
-        await verificarSessao();
-
-        textoCarregamento.textContent =
-            "Carregando informações do painel...";
-
-        await Promise.all([
-            carregarResumo(),
-            carregarAgendamentos(),
-            carregarPacientes()
-        ]);
-
-        carregamento.hidden = true;
-        dashboard.hidden = false;
-
-    } catch {
-
-        dashboard.hidden = true;
-
-        textoCarregamento.textContent =
-            "Não foi possível carregar o painel.";
-
-        document.querySelector(".spinner").hidden = true;
-
-        document.getElementById("voltarLogin").hidden = false;
-    }
-}
-
-iniciarDashboard();
-
-// ======================================================
-// 18. PROTEÇÃO DO HISTÓRICO
+// 28. PROTEÇÃO DO HISTÓRICO DO NAVEGADOR
 // ======================================================
 
 window.addEventListener("pagehide", () => {
@@ -873,3 +1740,73 @@ window.addEventListener("pageshow", evento => {
         window.location.reload();
     }
 });
+
+// ======================================================
+// 29. INICIALIZAR DASHBOARD
+// ======================================================
+
+async function iniciarDashboard() {
+
+    try {
+
+        el("pacInicio").value = hoje();
+
+        el("evoData").value = hoje();
+
+        limparAgenda();
+
+        carregarConfiguracoes();
+
+        textoCarregamento.textContent =
+            "Verificando sessão...";
+
+        await verificarSessao();
+
+        textoCarregamento.textContent =
+            "Carregando informações do painel...";
+
+        await Promise.all([
+            carregarResumo(),
+            carregarAgendamentos(),
+            carregarPacientes(),
+            carregarConsultas()
+        ]);
+
+        preencherPacientesProntuario();
+
+        preencherConsultasProntuario();
+
+        await carregarEvolucoes();
+
+        carregamento.hidden = true;
+
+        dashboard.hidden = false;
+
+    } catch (erro) {
+
+        dashboard.hidden = true;
+
+        textoCarregamento.textContent =
+            "Não foi possível carregar o painel.";
+
+        const spinner =
+            document.querySelector(".spinner");
+
+        if (spinner) {
+            spinner.hidden = true;
+        }
+
+        el("voltarLogin").hidden = false;
+
+        console.error(
+            "Erro ao iniciar dashboard:",
+            erro.message
+        );
+    }
+}
+
+// ======================================================
+// 30. EXECUTAR SISTEMA
+// ======================================================
+
+iniciarDashboard();
